@@ -1,34 +1,35 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading;
+﻿using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
-using KooliProjekt.Application.Infrastructure.Results;
+using KooliProjekt.Application.Data.Repositories;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 using OperationResult = KooliProjekt.Application.Infrastructure.Results.OperationResult;
 
 namespace KooliProjekt.Application.Features.Projects
 {
-    internal class DeleteProjectCommandHandler : IRequestHandler<DeleteProjectCommand, OperationResult>
+    internal class DeleteProjectCommandHandler :
+        IRequestHandler<DeleteProjectCommand, OperationResult>
     {
-        private readonly ApplicationDbContext  _dbContext;
+        private readonly IProjectRepository _projectRepository;
 
-        public DeleteProjectCommandHandler(ApplicationDbContext dbContext)
+        public DeleteProjectCommandHandler(IProjectRepository projectRepository)
         {
-            _dbContext = dbContext;
+            _projectRepository = projectRepository;
         }
-        
-        public async Task<OperationResult> Handle(DeleteProjectCommand request, CancellationToken cancellationToken)
+
+        public async Task<OperationResult> Handle(
+            DeleteProjectCommand request,
+            CancellationToken cancellationToken)
         {
-            await _dbContext.Projects
-                .Where(project => project.Id == request.Id)
-                .ExecuteDeleteAsync();
+            var project = await _projectRepository.GetByIdAsync(request.Id);
+
+            if (project == null)
+            {
+                return new OperationResult().AddError("Project not found");
+            }
+
+            await _projectRepository.DeleteAsync(request.Id);
 
             return new OperationResult();
         }
-
     }
 }

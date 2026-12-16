@@ -1,36 +1,43 @@
 using System.Threading;
 using System.Threading.Tasks;
-using System.Linq;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.DTOs;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace KooliProjekt.Application.Features.Teams
 {
-    public class GetTeamQueryHandler : IRequestHandler<GetTeamQuery, OperationResult<TeamDto>>
+    public class GetTeamQueryHandler :
+        IRequestHandler<GetTeamQuery, OperationResult<TeamDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly ITeamRepository _teamRepository;
 
-        public GetTeamQueryHandler(ApplicationDbContext dbContext)
+        public GetTeamQueryHandler(ITeamRepository teamRepository)
         {
-            _dbContext = dbContext;
+            _teamRepository = teamRepository;
         }
 
         public async Task<OperationResult<TeamDto>> Handle(
             GetTeamQuery request,
             CancellationToken cancellationToken)
         {
-            var item = await _dbContext.Teams
-                .Where(t => t.Id == request.Id)
-                .Select(t => new TeamDto
-                {
-                    Id = t.Id, TeamLeadId = t.TeamLead == null ? (int?)null : t.TeamLead.Id, TeamLeadUserName = t.TeamLead == null ? null : t.TeamLead.UserName, UserId = t.User == null ? (int?)null : t.User.Id, UserName = t.User == null ? null : t.User.UserName
-                })
-                .FirstOrDefaultAsync(cancellationToken);
+            var item = await _teamRepository.GetByIdAsync(request.Id);
 
-            return new OperationResult<TeamDto>(item);
+            TeamDto dto = null;
+
+            if (item != null)
+            {
+                dto = new TeamDto
+                {
+                    Id = item.Id,
+                    TeamLeadId = item.TeamLead == null ? (int?)null : item.TeamLead.Id,
+                    TeamLeadUserName = item.TeamLead == null ? null : item.TeamLead.UserName,
+                    UserId = item.User == null ? (int?)null : item.User.Id,
+                    UserName = item.User == null ? null : item.User.UserName
+                };
+            }
+
+            return new OperationResult<TeamDto>(dto);
         }
     }
-}
+} 

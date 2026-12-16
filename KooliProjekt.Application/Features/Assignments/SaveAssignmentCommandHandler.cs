@@ -1,33 +1,52 @@
+using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
+using MediatR;
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
-using MediatR;
-using Microsoft.EntityFrameworkCore;
 using OperationResult = KooliProjekt.Application.Infrastructure.Results.OperationResult;
 
 namespace KooliProjekt.Application.Features.Assignments
 {
-    public class SaveAssignmentCommandHandler : IRequestHandler<SaveAssignmentCommand, OperationResult>
+    public class SaveAssignmentCommandHandler :
+        IRequestHandler<SaveAssignmentCommand, OperationResult>
     {
-        private readonly ApplicationDbContext _dbContext;
-        public SaveAssignmentCommandHandler(ApplicationDbContext dbContext) { _dbContext = dbContext; }
+        private readonly IAssignmentRepository _assignmentRepository;
+        private readonly IUserRepository _userRepository;
 
-        public async Task<OperationResult> Handle(SaveAssignmentCommand request, CancellationToken cancellationToken)
+        public SaveAssignmentCommandHandler(
+            IAssignmentRepository assignmentRepository,
+            IUserRepository userRepository)
+        {
+            _assignmentRepository = assignmentRepository;
+            _userRepository = userRepository;
+        }
+
+        public async Task<OperationResult> Handle(
+            SaveAssignmentCommand request,
+            CancellationToken cancellationToken)
         {
             var result = new OperationResult();
-            var teamLead = await _dbContext.Users.FirstOrDefaultAsync(u => u.Id == request.TeamLeadId, cancellationToken);
-            if (teamLead == null) return result.AddPropertyError("TeamLeadId", "Cannot find user with ID " + request.TeamLeadId);
+
+            var teamLead = await _userRepository.GetByIdAsync(request.TeamLeadId);
+
+            if (teamLead == null)
+                return result.AddPropertyError(
+                    "TeamLeadId",
+                    "Cannot find user with ID " + request.TeamLeadId
+                );
 
             Assignment assignment;
+
             if (request.Id == 0)
             {
                 assignment = new Assignment();
-                _dbContext.Assignments.Add(assignment);
             }
             else
             {
-                assignment = await _dbContext.Assignments.FirstOrDefaultAsync(a => a.Id == request.Id, cancellationToken);
-                if (assignment == null) return result.AddError("Assignment not found");
+                assignment = await _assignmentRepository.GetByIdAsync(request.Id);
+
+                if (assignment == null)
+                    return result.AddError("Assignment not found");
             }
 
             assignment.AssignmentName = request.AssignmentName;
@@ -38,7 +57,15 @@ namespace KooliProjekt.Application.Features.Assignments
             assignment.TeamLead = teamLead;
             assignment.AssignmentDesc = request.AssignmentDesc;
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            if (request.Id == 0)
+            {
+                await _assignmentRepository.AddAsync(assignment);
+            }
+            else
+            {
+                await _assignmentRepository.UpdateAsync(assignment);
+            }
+
             return result;
         }
     }

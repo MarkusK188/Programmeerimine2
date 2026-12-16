@@ -1,36 +1,45 @@
 using System.Threading;
 using System.Threading.Tasks;
-using System.Linq;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.DTOs;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace KooliProjekt.Application.Features.Projects
 {
-    public class GetProjectQueryHandler : IRequestHandler<GetProjectQuery, OperationResult<ProjectDto>>
+    public class GetProjectQueryHandler :
+        IRequestHandler<GetProjectQuery, OperationResult<ProjectDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IProjectRepository _projectRepository;
 
-        public GetProjectQueryHandler(ApplicationDbContext dbContext)
+        public GetProjectQueryHandler(IProjectRepository projectRepository)
         {
-            _dbContext = dbContext;
+            _projectRepository = projectRepository;
         }
 
         public async Task<OperationResult<ProjectDto>> Handle(
             GetProjectQuery request,
             CancellationToken cancellationToken)
         {
-            var item = await _dbContext.Projects
-                .Where(p => p.Id == request.Id)
-                .Select(p => new ProjectDto
-                {
-                    Id = p.Id, ProjectName = p.ProjectName, StartDate = p.StartDate, DueDate = p.DueDate, Budget = p.Budget, HourlyRate = p.HourlyRate, TeamId = p.Team == null ? (int?)null : p.Team.Id
-                })
-                .FirstOrDefaultAsync(cancellationToken);
+            var item = await _projectRepository.GetByIdAsync(request.Id);
 
-            return new OperationResult<ProjectDto>(item);
+            ProjectDto dto = null;
+
+            if (item != null)
+            {
+                dto = new ProjectDto
+                {
+                    Id = item.Id,
+                    ProjectName = item.ProjectName,
+                    StartDate = item.StartDate,
+                    DueDate = item.DueDate,
+                    Budget = item.Budget,
+                    HourlyRate = item.HourlyRate,
+                    TeamId = item.Team == null ? (int?)null : item.Team.Id
+                };
+            }
+
+            return new OperationResult<ProjectDto>(dto);
         }
     }
 }

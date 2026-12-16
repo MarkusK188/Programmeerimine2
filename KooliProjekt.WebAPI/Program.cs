@@ -4,6 +4,7 @@ using KooliProjekt.Application.Behaviors;
 using KooliProjekt.Application.Data;
 using KooliProjekt.Application.Infrastructure;
 using KooliProjekt.Application.Infrastructure.Files;
+using KooliProjekt.Application.Data.Repositories; 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
@@ -38,7 +39,15 @@ namespace KooliProjekt.WebAPI
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
             {
                 options.UseSqlServer(connectionString);
+              
             });
+            builder.Services.AddScoped<IAssignmentRepository, AssignmentRepository>();
+            builder.Services.AddScoped<IAttachementRepository, AttachementRepository>();
+            builder.Services.AddScoped<IProjectRepository, ProjectRepository>();
+            builder.Services.AddScoped<ITeamRepository, TeamRepository>();
+            builder.Services.AddScoped<IUserRepository, UserRepository>();
+            builder.Services.AddScoped<IWorkLogRepository, WorkLogRepository>();
+            builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
             builder.Services.AddControllers();
             // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle

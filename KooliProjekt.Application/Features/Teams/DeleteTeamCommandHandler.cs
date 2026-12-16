@@ -1,29 +1,39 @@
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 using OperationResult = KooliProjekt.Application.Infrastructure.Results.OperationResult;
 
 namespace KooliProjekt.Application.Features.Teams
 {
-    public class DeleteTeamCommandHandler : IRequestHandler<DeleteTeamCommand, OperationResult>
+    public class DeleteTeamCommandHandler :
+        IRequestHandler<DeleteTeamCommand, OperationResult>
     {
-        private readonly ApplicationDbContext _dbContext;
-        public DeleteTeamCommandHandler(ApplicationDbContext dbContext) { _dbContext = dbContext; }
+        private readonly ITeamRepository _teamRepository;
+        private readonly IProjectRepository _projectRepository;
 
-        public async Task<OperationResult> Handle(DeleteTeamCommand request, CancellationToken cancellationToken)
+        public DeleteTeamCommandHandler(
+            ITeamRepository teamRepository,
+            IProjectRepository projectRepository)
+        {
+            _teamRepository = teamRepository;
+            _projectRepository = projectRepository;
+        }
+
+        public async Task<OperationResult> Handle(
+            DeleteTeamCommand request,
+            CancellationToken cancellationToken)
         {
             var result = new OperationResult();
-            var team = await _dbContext.Teams.FirstOrDefaultAsync(t => t.Id == request.Id, cancellationToken);
-            if (team == null) return result.AddError("Team not found");
 
-            var projects = await _dbContext.Projects.Where(p => p.Team.Id == request.Id).ToListAsync(cancellationToken);
-            foreach (var project in projects) project.Team = null;
+            var team = await _teamRepository.GetByIdAsync(request.Id);
 
-            _dbContext.Teams.Remove(team);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            if (team == null)
+                return result.AddError("Team not found");
+
+            await _projectRepository.ClearTeamReferenceAsync(request.Id);
+            await _teamRepository.DeleteAsync(request.Id);
+
             return result;
         }
     }

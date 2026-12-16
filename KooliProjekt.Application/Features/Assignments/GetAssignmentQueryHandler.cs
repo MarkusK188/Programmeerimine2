@@ -1,36 +1,47 @@
 using System.Threading;
 using System.Threading.Tasks;
-using System.Linq;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.DTOs;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace KooliProjekt.Application.Features.Assignments
 {
-    public class GetAssignmentQueryHandler : IRequestHandler<GetAssignmentQuery, OperationResult<AssignmentDto>>
+    public class GetAssignmentQueryHandler :
+        IRequestHandler<GetAssignmentQuery, OperationResult<AssignmentDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IAssignmentRepository _assignmentRepository;
 
-        public GetAssignmentQueryHandler(ApplicationDbContext dbContext)
+        public GetAssignmentQueryHandler(IAssignmentRepository assignmentRepository)
         {
-            _dbContext = dbContext;
+            _assignmentRepository = assignmentRepository;
         }
 
         public async Task<OperationResult<AssignmentDto>> Handle(
             GetAssignmentQuery request,
             CancellationToken cancellationToken)
         {
-            var item = await _dbContext.Assignments
-                .Where(a => a.Id == request.Id)
-                .Select(a => new AssignmentDto
-                {
-                    Id = a.Id, AssignmentName = a.AssignmentName, StartDate = a.StartDate, DueDate = a.DueDate, EstimatedHours = a.EstimatedHours, FixedPrice = a.FixedPrice, TeamLeadId = a.TeamLead == null ? (int?)null : a.TeamLead.Id, TeamLeadUserName = a.TeamLead == null ? null : a.TeamLead.UserName, AssignmentDesc = a.AssignmentDesc
-                })
-                .FirstOrDefaultAsync(cancellationToken);
+            var item = await _assignmentRepository.GetByIdAsync(request.Id);
 
-            return new OperationResult<AssignmentDto>(item);
+            AssignmentDto dto = null;
+
+            if (item != null)
+            {
+                dto = new AssignmentDto
+                {
+                    Id = item.Id,
+                    AssignmentName = item.AssignmentName,
+                    StartDate = item.StartDate,
+                    DueDate = item.DueDate,
+                    EstimatedHours = item.EstimatedHours,
+                    FixedPrice = item.FixedPrice,
+                    TeamLeadId = item.TeamLead == null ? (int?)null : item.TeamLead.Id,
+                    TeamLeadUserName = item.TeamLead == null ? null : item.TeamLead.UserName,
+                    AssignmentDesc = item.AssignmentDesc
+                };
+            }
+
+            return new OperationResult<AssignmentDto>(dto);
         }
     }
 }

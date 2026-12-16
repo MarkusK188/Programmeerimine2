@@ -1,36 +1,46 @@
+
 using System.Threading;
 using System.Threading.Tasks;
-using System.Linq;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.DTOs;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace KooliProjekt.Application.Features.WorkLogs
 {
     public class GetWorkLogQueryHandler : IRequestHandler<GetWorkLogQuery, OperationResult<WorkLogDto>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IWorkLogRepository _workLogRepository;
 
-        public GetWorkLogQueryHandler(ApplicationDbContext dbContext)
+        public GetWorkLogQueryHandler(IWorkLogRepository workLogRepository)
         {
-            _dbContext = dbContext;
+            _workLogRepository = workLogRepository;
         }
 
         public async Task<OperationResult<WorkLogDto>> Handle(
             GetWorkLogQuery request,
             CancellationToken cancellationToken)
         {
-            var item = await _dbContext.WorkLogs
-                .Where(w => w.Id == request.Id)
-                .Select(w => new WorkLogDto
-                {
-                    Id = w.Id, AssignmentId = w.Assignment == null ? (int?)null : w.Assignment.Id, AssignmentName = w.Assignment == null ? null : w.Assignment.AssignmentName, Date = w.Date, TimeSpent = w.TimeSpent, ImplementerId = w.Implementer == null ? (int?)null : w.Implementer.Id, ImplementerUserName = w.Implementer == null ? null : w.Implementer.UserName, Description = w.Description
-                })
-                .FirstOrDefaultAsync(cancellationToken);
+            var item = await _workLogRepository.GetByIdAsync(request.Id);
 
-            return new OperationResult<WorkLogDto>(item);
+            if (item == null)
+            {
+                return new OperationResult<WorkLogDto>(null);
+            }
+
+            var dto = new WorkLogDto
+            {
+                Id = item.Id,
+                AssignmentId = item.Assignment == null ? (int?)null : item.Assignment.Id,
+                AssignmentName = item.Assignment == null ? null : item.Assignment.AssignmentName,
+                Date = item.Date,
+                TimeSpent = item.TimeSpent,
+                ImplementerId = item.Implementer == null ? (int?)null : item.Implementer.Id,
+                ImplementerUserName = item.Implementer == null ? null : item.Implementer.UserName,
+                Description = item.Description
+            };
+
+            return new OperationResult<WorkLogDto>(dto);
         }
     }
 }

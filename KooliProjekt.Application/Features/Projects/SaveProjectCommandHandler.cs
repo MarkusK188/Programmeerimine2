@@ -1,23 +1,24 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
+using MediatR;
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
-using KooliProjekt.Application.Infrastructure.Results;
-using MediatR;
-using Microsoft.EntityFrameworkCore;
 using OperationResult = KooliProjekt.Application.Infrastructure.Results.OperationResult;
 
 namespace KooliProjekt.Application.Features.Projects
 {
-    public class SaveProjectCommandHandler : IRequestHandler<SaveProjectCommand, OperationResult>
+    public class SaveProjectCommandHandler :
+        IRequestHandler<SaveProjectCommand, OperationResult>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IProjectRepository _projectRepository;
+        private readonly ITeamRepository _teamRepository;
 
-        public SaveProjectCommandHandler(ApplicationDbContext dbContext) 
+        public SaveProjectCommandHandler(
+            IProjectRepository projectRepository,
+            ITeamRepository teamRepository)
         {
-            _dbContext = dbContext;
+            _projectRepository = projectRepository;
+            _teamRepository = teamRepository;
         }
 
         public async Task<OperationResult> Handle(
@@ -30,10 +31,9 @@ namespace KooliProjekt.Application.Features.Projects
 
             if (request.TeamId.HasValue)
             {
-                team = await _dbContext.Teams
-                    .FirstOrDefaultAsync(t => t.Id == request.TeamId);
+                team = await _teamRepository.GetByIdAsync(request.TeamId.Value);
 
-                if (team == null) 
+                if (team == null)
                 {
                     return result.AddPropertyError(
                         "TeamId",
@@ -41,21 +41,22 @@ namespace KooliProjekt.Application.Features.Projects
                 }
             }
 
-            var project = new Project();
+            Project project;
 
             if (request.Id == 0)
             {
-                _dbContext.Add(project);
+                project = new Project();
             }
-            else 
+            else
             {
-                project = await _dbContext.FindAsync<Project>(request.Id);
+                project = await _projectRepository.GetByIdAsync(request.Id);
 
                 if (project == null)
                 {
                     return result.AddError("Project not found");
                 }
             }
+
             project.ProjectName = request.ProjectName;
             project.StartDate = request.StartDate;
             project.DueDate = request.DueDate;
@@ -63,7 +64,14 @@ namespace KooliProjekt.Application.Features.Projects
             project.HourlyRate = request.HourlyRate;
             project.Team = team;
 
-            await _dbContext.SaveChangesAsync();
+            if (request.Id == 0)
+            {
+                await _projectRepository.AddAsync(project);
+            }
+            else
+            {
+                await _projectRepository.UpdateAsync(project);
+            }
 
             return result;
         }

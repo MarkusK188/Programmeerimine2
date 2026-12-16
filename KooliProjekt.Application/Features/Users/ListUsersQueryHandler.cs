@@ -1,7 +1,7 @@
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.DTOs;
 using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
@@ -9,26 +9,39 @@ using MediatR;
 
 namespace KooliProjekt.Application.Features.Users
 {
-    public class ListUsersQueryHandler : IRequestHandler<ListUsersQuery, OperationResult<PagedResult<UserDto>>>
+    public class ListUsersQueryHandler :
+        IRequestHandler<ListUsersQuery, OperationResult<PagedResult<UserDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IUserRepository _userRepository;
 
-        public ListUsersQueryHandler(ApplicationDbContext dbContext)
+        public ListUsersQueryHandler(IUserRepository userRepository)
         {
-            _dbContext = dbContext;
+            _userRepository = userRepository;
         }
 
         public async Task<OperationResult<PagedResult<UserDto>>> Handle(
             ListUsersQuery request,
             CancellationToken cancellationToken)
         {
-            var query = _dbContext.Users
-                .Select(u => new UserDto
-                {
-                    Id = u.Id, UserName = u.UserName, Email = u.Email, Role = u.Role
-                });
+            var result = await _userRepository.ListAsync(
+                request.Page,
+                request.PageSize
+            );
 
-            var page = await query.GetPagedAsync(request.Page, request.PageSize);
+            var page = new PagedResult<UserDto>
+            {
+                CurrentPage = result.CurrentPage,
+                PageSize = result.PageSize,
+                PageCount = result.PageCount,
+                RowCount = result.RowCount,
+                Results = result.Results.Select(u => new UserDto
+                {
+                    Id = u.Id,
+                    UserName = u.UserName,
+                    Email = u.Email,
+                    Role = u.Role
+                }).ToList()
+            };
 
             return new OperationResult<PagedResult<UserDto>>(page);
         }

@@ -1,27 +1,45 @@
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 using OperationResult = KooliProjekt.Application.Infrastructure.Results.OperationResult;
 
 namespace KooliProjekt.Application.Features.Assignments
 {
-    public class DeleteAssignmentCommandHandler : IRequestHandler<DeleteAssignmentCommand, OperationResult>
+    public class DeleteAssignmentCommandHandler :
+        IRequestHandler<DeleteAssignmentCommand, OperationResult>
     {
-        private readonly ApplicationDbContext _dbContext;
-        public DeleteAssignmentCommandHandler(ApplicationDbContext dbContext) { _dbContext = dbContext; }
+        private readonly IAssignmentRepository _assignmentRepository;
+        private readonly IWorkLogRepository _workLogRepository;
+        private readonly IAttachementRepository _attachementRepository;
 
-        public async Task<OperationResult> Handle(DeleteAssignmentCommand request, CancellationToken cancellationToken)
+        public DeleteAssignmentCommandHandler(
+            IAssignmentRepository assignmentRepository,
+            IWorkLogRepository workLogRepository,
+            IAttachementRepository attachementRepository)
+        {
+            _assignmentRepository = assignmentRepository;
+            _workLogRepository = workLogRepository;
+            _attachementRepository = attachementRepository;
+        }
+
+        public async Task<OperationResult> Handle(
+            DeleteAssignmentCommand request,
+            CancellationToken cancellationToken)
         {
             var result = new OperationResult();
-            var exists = await _dbContext.Assignments.AnyAsync(a => a.Id == request.Id, cancellationToken);
-            if (!exists) return result.AddError("Assignment not found");
 
-            await _dbContext.WorkLogs.Where(w => w.Assignment.Id == request.Id).ExecuteDeleteAsync(cancellationToken);
-            await _dbContext.Attachements.Where(a => a.Assignment.Id == request.Id).ExecuteDeleteAsync(cancellationToken);
-            await _dbContext.Assignments.Where(a => a.Id == request.Id).ExecuteDeleteAsync(cancellationToken);
+            var assignment = await _assignmentRepository.GetByIdAsync(request.Id);
+
+            if (assignment == null)
+                return result.AddError("Assignment not found");
+
+            // Kustutame esmalt seotud kirjed.
+            // Selleks vajame vastavate repository’de Delete meetodeid.
+            await _workLogRepository.DeleteByAssignmentIdAsync(request.Id);
+            await _attachementRepository.DeleteByAssignmentIdAsync(request.Id);
+            await _assignmentRepository.DeleteAsync(request.Id);
+
             return result;
         }
     }

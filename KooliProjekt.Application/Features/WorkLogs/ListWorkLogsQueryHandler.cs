@@ -1,7 +1,8 @@
+
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Data.Repositories;
 using KooliProjekt.Application.DTOs;
 using KooliProjekt.Application.Infrastructure.Paging;
 using KooliProjekt.Application.Infrastructure.Results;
@@ -11,26 +12,41 @@ namespace KooliProjekt.Application.Features.WorkLogs
 {
     public class ListWorkLogsQueryHandler : IRequestHandler<ListWorkLogsQuery, OperationResult<PagedResult<WorkLogDto>>>
     {
-        private readonly ApplicationDbContext _dbContext;
+        private readonly IWorkLogRepository _workLogRepository;
 
-        public ListWorkLogsQueryHandler(ApplicationDbContext dbContext)
+        public ListWorkLogsQueryHandler(IWorkLogRepository workLogRepository)
         {
-            _dbContext = dbContext;
+            _workLogRepository = workLogRepository;
         }
 
         public async Task<OperationResult<PagedResult<WorkLogDto>>> Handle(
             ListWorkLogsQuery request,
             CancellationToken cancellationToken)
         {
-            var query = _dbContext.WorkLogs
-                .Select(w => new WorkLogDto
-                {
-                    Id = w.Id, AssignmentId = w.Assignment == null ? (int?)null : w.Assignment.Id, AssignmentName = w.Assignment == null ? null : w.Assignment.AssignmentName, Date = w.Date, TimeSpent = w.TimeSpent, ImplementerId = w.Implementer == null ? (int?)null : w.Implementer.Id, ImplementerUserName = w.Implementer == null ? null : w.Implementer.UserName, Description = w.Description
-                });
+            var page = await _workLogRepository.ListAsync(request.Page, request.PageSize);
 
-            var page = await query.GetPagedAsync(request.Page, request.PageSize);
+            var results = page.Results.Select(w => new WorkLogDto
+            {
+                Id = w.Id,
+                AssignmentId = w.Assignment == null ? (int?)null : w.Assignment.Id,
+                AssignmentName = w.Assignment == null ? null : w.Assignment.AssignmentName,
+                Date = w.Date,
+                TimeSpent = w.TimeSpent,
+                ImplementerId = w.Implementer == null ? (int?)null : w.Implementer.Id,
+                ImplementerUserName = w.Implementer == null ? null : w.Implementer.UserName,
+                Description = w.Description
+            }).ToList();
 
-            return new OperationResult<PagedResult<WorkLogDto>>(page);
+            var result = new PagedResult<WorkLogDto>
+            {
+                CurrentPage = page.CurrentPage,
+                PageSize = page.PageSize,
+                PageCount = page.PageCount,
+                RowCount = page.RowCount,
+                Results = results
+            };
+
+            return new OperationResult<PagedResult<WorkLogDto>>(result);
         }
     }
 }
