@@ -23,7 +23,27 @@ namespace KooliProjekt.Application.Features.WorkLogs
             ListWorkLogsQuery request,
             CancellationToken cancellationToken)
         {
-            var page = await _workLogRepository.ListAsync(request.Page, request.PageSize);
+            if ((request.DateFrom.HasValue && request.DateTo.HasValue && request.DateFrom > request.DateTo)
+                || (request.TimeSpentFrom.HasValue && request.TimeSpentTo.HasValue && request.TimeSpentFrom > request.TimeSpentTo)
+                || (request.AssignmentId.HasValue && request.AssignmentId <= 0)
+                || (request.ImplementerId.HasValue && request.ImplementerId <= 0)
+                || request.Page < 1
+                || request.PageSize < 1)
+            {
+                return new OperationResult<PagedResult<WorkLogDto>>(
+                    PagedResult<WorkLogDto>.Empty(request.PageSize));
+            }
+
+            var page = await _workLogRepository.ListFilteredAsync(
+                request.Page,
+                request.PageSize,
+                request.AssignmentId,
+                request.ImplementerId,
+                request.DateFrom,
+                request.DateTo,
+                request.TimeSpentFrom,
+                request.TimeSpentTo,
+                request.Description);
 
             var results = page.Results.Select(w => new WorkLogDto
             {

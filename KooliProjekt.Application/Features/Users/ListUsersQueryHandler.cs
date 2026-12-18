@@ -1,3 +1,4 @@
+
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -23,9 +24,15 @@ namespace KooliProjekt.Application.Features.Users
             ListUsersQuery request,
             CancellationToken cancellationToken)
         {
-            var result = await _userRepository.ListAsync(
+            var result = await _userRepository.ListFilteredAsync(
                 request.Page,
-                request.PageSize
+                request.PageSize,
+                request.UserName,
+                request.Email,
+                null,
+                null,
+                request.IsTeamLead,
+                request.IsAssignedToTeam
             );
 
             var page = new PagedResult<UserDto>

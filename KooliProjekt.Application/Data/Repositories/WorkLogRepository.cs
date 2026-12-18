@@ -20,6 +20,46 @@ namespace KooliProjekt.Application.Data.Repositories
                 .GetPagedAsync(pageNumber, pageSize);
         }
 
+        public async Task<PagedResult<WorkLog>> ListFilteredAsync(
+            int pageNumber,
+            int pageSize,
+            int? assignmentId,
+            int? implementerId,
+            System.DateTime? dateFrom,
+            System.DateTime? dateTo,
+            decimal? timeSpentFrom,
+            decimal? timeSpentTo,
+            string description)
+        {
+            var query = DbContext.WorkLogs
+                .Include(w => w.Assignment)
+                .Include(w => w.Implementer)
+                .AsQueryable();
+
+            if (assignmentId.HasValue)
+                query = query.Where(w => w.Assignment != null && w.Assignment.Id == assignmentId.Value);
+
+            if (implementerId.HasValue)
+                query = query.Where(w => w.Implementer != null && w.Implementer.Id == implementerId.Value);
+
+            if (dateFrom.HasValue)
+                query = query.Where(w => w.Date >= dateFrom.Value);
+
+            if (dateTo.HasValue)
+                query = query.Where(w => w.Date <= dateTo.Value);
+
+            if (timeSpentFrom.HasValue)
+                query = query.Where(w => w.TimeSpent >= timeSpentFrom.Value);
+
+            if (timeSpentTo.HasValue)
+                query = query.Where(w => w.TimeSpent <= timeSpentTo.Value);
+
+            if (!string.IsNullOrWhiteSpace(description))
+                query = query.Where(w => w.Description.Contains(description));
+
+            return await query.GetPagedAsync(pageNumber, pageSize);
+        }
+
         public override async Task<WorkLog> GetByIdAsync(int id)
         {
             return await DbContext.WorkLogs

@@ -15,9 +15,8 @@ namespace KooliProjekt.WebAPI.Controllers
         }
 
         [HttpGet("list")]
-        public async Task<IActionResult> List()
+        public async Task<IActionResult> List([FromQuery] ListAssignmentsQuery query)
         {
-            var query = new ListAssignmentsQuery();
             var result = await _mediator.Send(query);
 
             return Result(result);

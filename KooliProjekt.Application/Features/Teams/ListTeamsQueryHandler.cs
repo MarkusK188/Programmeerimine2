@@ -1,3 +1,4 @@
+
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -23,9 +24,17 @@ namespace KooliProjekt.Application.Features.Teams
             ListTeamsQuery request,
             CancellationToken cancellationToken)
         {
-            var result = await _teamRepository.ListAsync(
+            if (request.TeamLeadId.HasValue && request.TeamLeadId.Value <= 0)
+            {
+                return new OperationResult<PagedResult<TeamDto>>(
+                    PagedResult<TeamDto>.Empty(request.PageSize));
+            }
+
+            var result = await _teamRepository.ListFilteredAsync(
                 request.Page,
-                request.PageSize
+                request.PageSize,
+                request.TeamLeadId,
+                request.IsTeamLeadEmpty
             );
 
             var page = new PagedResult<TeamDto>

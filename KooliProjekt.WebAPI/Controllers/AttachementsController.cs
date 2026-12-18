@@ -18,9 +18,8 @@ namespace KooliProjekt.WebAPI.Controllers
         }
 
         [HttpGet("list")]
-        public async Task<IActionResult> List()
+        public async Task<IActionResult> List([FromQuery] ListAttachementsQuery query)
         {
-            var query = new ListAttachementsQuery();
             var result = await _mediator.Send(query);
 
             return Result(result);
@@ -107,20 +106,9 @@ namespace KooliProjekt.WebAPI.Controllers
         [HttpGet("ListFiles/{assignmentId}")]
         public async Task<IActionResult> ListFiles(
     int assignmentId,
-    int page = 1,
-    int pageSize = 10)
+    [FromQuery] ListFilesQuery query)
         {
-            if (assignmentId <= 0)
-            {
-                return BadRequest("Invalid Assignment ID.");
-            }
-
-            var query = new ListFilesQuery
-            {
-                AssignmentId = assignmentId,
-                Page = page,
-                PageSize = pageSize
-            };
+            query.AssignmentId = assignmentId;
 
             var result = await _mediator.Send(query);
 

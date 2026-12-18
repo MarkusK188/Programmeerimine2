@@ -14,14 +14,14 @@ namespace KooliProjekt.WebAPI.Controllers
             _mediator = mediator;
         }
 
-        [HttpGet("list")]
-        public async Task<IActionResult> List()
-        {
-            var query = new ListUsersQuery();
-            var result = await _mediator.Send(query);
 
+        [HttpGet("list")]
+        public async Task<IActionResult> List([FromQuery] ListUsersQuery query)
+        {
+            var result = await _mediator.Send(query);
             return Result(result);
         }
+
 
         [HttpGet("get/{id}")]
         public async Task<IActionResult> Get(int id)
